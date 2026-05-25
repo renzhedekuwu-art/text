@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TSEスキャナー">
+<meta name="theme-color" content="#040810">
+<title>TSE デイトレスキャナー</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+:root {
+  --bg0:#040810; --bg1:#0b1220; --bg2:#101828; --bg3:#162035; --line:#1c2d44;
+  --text:#c8d8ee; --muted:#3d5570; --dim:#263a52;
+  --green:#00e5a0; --green2:#00b87a;
+  --red:#ff4060; --yellow:#ffd060; --blue:#3db8ff;
+  --mono:'JetBrains Mono',monospace; --sans:'Noto Sans JP',sans-serif;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg0);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(0,229,160,.012) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(0,229,160,.012) 1px,transparent 1px);
+  background-size:36px 36px}
+
+header{position:sticky;top:0;z-index:200;background:rgba(4,8,16,.95);border-bottom:1px solid var(--line);backdrop-filter:blur(20px);padding:calc(var(--st) + 8px) 14px 8px}
+.hrow{display:flex;align-items:center;gap:10px}
+.logo{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.14em;color:var(--green);text-transform:uppercase;flex:1}
+.logo em{color:var(--text);font-style:normal}
+.hbadge{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.06em;padding:3px 8px;border-radius:4px;text-transform:uppercase;border:1px solid}
+.hbadge.delay{color:#6070a0;border-color:#263044}
+.hbadge.live{color:var(--green);border-color:var(--green2);animation:blink 1.8s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+.scan-btn{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.1em;padding:7px 14px;border-radius:7px;cursor:pointer;text-transform:uppercase;transition:all .15s;border:1px solid var(--green);background:transparent;color:var(--green)}
+.scan-btn:active{background:var(--green);color:var(--bg0)}
+.scan-btn.active{border-color:var(--yellow);color:var(--yellow);animation:blink .9s step-end infinite}
+
+.sstrip{display:flex;gap:14px;margin-top:7px;overflow-x:auto;scrollbar-width:none;font-family:var(--mono);font-size:9px;color:var(--muted);align-items:center;white-space:nowrap}
+.ss{display:flex;gap:4px;align-items:center} .ss b{color:var(--text)}
+.ss.ok b{color:var(--green)} .ss.warn b{color:var(--yellow)}
+
+.pw{width:100%;height:2px;background:var(--bg3);border-radius:1px;margin-top:7px;overflow:hidden}
+#pbar{height:100%;width:0%;background:linear-gradient(90deg,var(--green),var(--blue));border-radius:1px;transition:width .4s ease}
+
+.tabs{display:flex;background:var(--bg1);border-bottom:1px solid var(--line);position:sticky;top:calc(var(--st) + 82px);z-index:190}
+.tab{flex:1;text-align:center;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:9px 0;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+.tab.on{color:var(--green);border-bottom-color:var(--green)}
+
+#search-bar{margin:10px 12px 8px;display:flex;gap:8px}
+#search-input{flex:1;padding:9px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:14px}
+#sort-select{padding:9px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:13px}
+
+main{padding:0 12px calc(var(--sb) + 20px);position:relative;z-index:1}
+.page{display:none} .page.on{display:block}
+
+#flash{display:none;position:fixed;top:0;left:0;right:0;z-index:999;padding:calc(var(--st) + 70px) 14px 12px;background:linear-gradient(135deg,#003828,#001838);border-bottom:1px solid var(--green);font-family:var(--mono);font-size:11px;line-height:1.6;animation:sdown .3s ease}
+@keyframes sdown{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+#flash-close{position:absolute;top:calc(var(--st)+62px);right:12px;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer}
+
+.sgrid{display:flex;flex-direction:column;gap:10px}
+.sc{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:13px;position:relative;overflow:hidden;animation:cin .3s ease}
+@keyframes cin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.sc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px}
+.sc.hot::before{background:var(--green);box-shadow:0 0 10px var(--green)}
+.sc.mid::before{background:var(--yellow)}
+.sc.low::before{background:var(--blue)}
+.sc.hot{background:linear-gradient(135deg,#071810,var(--bg2) 55%);border-color:#163026}
+
+.ctop{display:flex;align-items:flex-start;margin-bottom:9px}
+.cleft{flex:1;min-width:0}
+.ccode{font-family:var(--mono);font-size:21px;font-weight:700;line-height:1;letter-spacing:.02em}
+.cname{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.ring-wrap{width:50px;height:50px;position:relative;flex-shrink:0}
+.ring-wrap svg{transform:rotate(-90deg)}
+.rbg{fill:none;stroke:var(--bg3);stroke-width:4}
+.rfill{fill:none;stroke-width:4;stroke-linecap:round}
+.rnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;font-weight:700}
+
+.pgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:7px}
+.pc{background:var(--bg3);border-radius:6px;padding:5px 7px;border:1px solid var(--line)}
+.pl{font-size:8px;font-family:var(--mono);color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.pv{font-family:var(--mono);font-size:12px;font-weight:700;margin-top:2px}
+.pv.cur{color:var(--text)} .pv.tp{color:var(--green)} .pv.sl{color:var(--red)}
+
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-family:var(--mono);font-size:9px;font-weight:600;padding:2px 6px;border-radius:4px;border:1px solid var(--line);background:var(--bg3);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.chip.g{background:#003320;border-color:#005035;color:var(--green)}
+.chip.y{background:#2e2800;border-color:#4a4000;color:var(--yellow)}
+.chip.b{background:#002030;border-color:#003548;color:var(--blue)}
+.ctime{font-family:var(--mono);font-size:9px;color:var(--dim);text-align:right;margin-top:5px}
+
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty .ico{font-size:38px;margin-bottom:10px;opacity:.4}
+.empty h3{font-size:14px;color:var(--dim);margin-bottom:6px}
+.empty p{font-size:11px;line-height:1.7}
+
+.sg{background:var(--bg2);border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}
+.sg-title{padding:9px 13px;font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+.sr{display:flex;align-items:center;padding:11px 13px;border-bottom:1px solid var(--line);gap:10px}
+.sr:last-child{border-bottom:none}
+.sl2{flex:1}
+.sl2 .lab{font-size:12px}
+.sl2 .sub{font-size:10px;color:var(--muted);margin-top:2px}
+.sv{font-family:var(--mono);font-size:12px;color:var(--green);white-space:nowrap}
+
+input[type=range]{width:90px;accent-color:var(--green);-webkit-appearance:none;height:3px;background:var(--bg3);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;background:var(--green);border-radius:50%;cursor:pointer}
+
+.tog{width:42px;height:25px;background:var(--bg3);border-radius:13px;position:relative;cursor:pointer;border:1px solid var(--line);transition:background .2s;flex-shrink:0}
+.tog.on{background:var(--green2);border-color:var(--green2)}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;background:#fff;border-radius:50%;transition:transform .2s}
+.tog.on::after{transform:translateX(17px)}
+
+.notice{background:#161000;border:1px solid #3a2a00;border-radius:8px;padding:9px 11px;font-size:10px;color:#907838;line-height:1.6;margin-bottom:12px}
+.notice b{color:var(--yellow)}
+
+.proxy-info{background:#080d18;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:10px;color:var(--muted);line-height:1.7}
+.proxy-info b{color:var(--blue)}
+
+#logbox{background:var(--bg2);border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:65vh;overflow-y:auto}
+.le{font-family:var(--mono);font-size:10px;padding:4px 10px;border-bottom:1px solid var(--bg3);color:var(--muted)}
+.le.i{color:var(--blue)} .le.ok{color:var(--green)} .le.w{color:var(--yellow)} .le.e{color:var(--red)}
+
+#cwarn{display:none;position:fixed;bottom:calc(var(--sb)+14px);left:12px;right:12px;z-index:500;background:#2a0a00;border:1px solid var(--red);border-radius:10px;padding:11px 14px;font-family:var(--mono);font-size:11px;color:var(--red);animation:cin .3s ease}
+
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:2px}
+</style>
+</head>
+<body>
+
+<div id="flash">
+  <button id="flash-close" onclick="closeFlash()">×</button>
+  <div id="flash-msg"></div>
+</div>
+
+<header>
+  <div class="hrow">
+    <div class="logo">TSE<em>スキャナー</em></div>
+    <span class="hbadge delay" id="badge-delay">15-20分遅延</span>
+    <span class="hbadge live" id="badge-live" style="display:none">LIVE</span>
+    <button class="scan-btn" id="scan-btn" onclick="toggleScan()">SCAN</button>
+  </div>
+  <div class="sstrip">
+    <div class="ss" id="ss-market"><b id="sv-market">確認中...</b></div>
+    <div class="ss ok"><b id="sv-scanned">0</b>/<b id="sv-total">-</b></div>
+    <div class="ss ok">🔥<b id="sv-signals">0</b>件</div>
+    <div class="ss"><b id="sv-last">---</b></div>
+  </div>
+  <div class="pw"><div id="pbar"></div></div>
+</header>
+
+<div class="tabs">
+  <div class="tab on" onclick="showPage('signals',this)">シグナル</div>
+  <div class="tab" onclick="showPage('settings',this)">設定</div>
+  <div class="tab" onclick="showPage('log',this)">ログ</div>
+</div>
+
+<main>
+  <div id="page-signals" class="page on">
+    <div id="search-bar">
+      <input type="text" id="search-input" placeholder="コード・銘柄名で検索">
+      <select id="sort-select">
+        <option value="new">新しい順</option>
+        <option value="score">スコア順</option>
+        <option value="vol">出来高順</option>
+      </select>
+    </div>
+    <div class="sgrid" id="sgrid">
+      <div class="empty">
+        <div class="ico">📡</div>
+        <h3>スキャン待機中</h3>
+        <p>「SCAN」ボタンを押すと<br>東証全銘柄をスキャンします</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="page-settings" class="page">
+    <div class="notice">
+      ⚠️ <b>重要:</b> HTTPS環境（GitHub Pages推奨）でご利用ください。
+    </div>
+
+    <div class="mcard" style="background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:13px;margin-bottom:12px">
+      <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">市場時間</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:9px 11px">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted)">前場</div>
+          <div style="font-family:var(--mono);font-size:12px;font-weight:600">09:00 〜 11:30</div>
+          <div class="mss" id="sess-morning">-</div>
+        </div>
+        <div style="background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:9px 11px">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted)">後場</div>
+          <div style="font-family:var(--mono);font-size:12px;font-weight:600">12:30 〜 15:30</div>
+          <div class="mss" id="sess-afternoon">-</div>
+        </div>
+      </div>
+      <div style="margin-top:8px;font-family:var(--mono);font-size:11px">
+        現在時刻: <b id="clock" style="color:var(--green)">--:--:--</b>
+      </div>
+    </div>
+
+    <div class="sg">
+      <div class="sg-title">スキャン設定</div>
+      <div class="sr">
+        <div class="sl2"><div class="lab">シグナル閾値</div><div class="sub">この点数以上で発報</div></div>
+        <input type="range" min="40" max="90" value="65" id="s-threshold" oninput="updateThreshold(this.value)">
+        <div class="sv" id="sv-threshold">65点</div>
+      </div>
+      <div class="sr">
+        <div class="sl2"><div class="lab">バッチサイズ</div><div class="sub">1回のリクエスト数</div></div>
+        <input type="range" min="50" max="200" step="10" value="120" id="s-batch" oninput="updateBatch(this.value)">
+        <div class="sv" id="sv-batch">120銘柄</div>
+      </div>
+      <div class="sr">
+        <div class="sl2"><div class="lab">最低出来高</div><div class="sub">この件数未満は除外</div></div>
+        <input type="range" min="0" max="5" step="1" value="2" id="s-minvol" oninput="updateMinVol(this.value)">
+        <div class="sv" id="sv-minvol">20万株</div>
+      </div>
+      <div class="sr">
+        <div class="sl2"><div class="lab">プロキシ</div><div class="sub">複数自動切替</div></div>
+        <div class="tog on" id="tog-proxy" onclick="toggleProxy()"></div>
+      </div>
+    </div>
+
+    <div class="proxy-info">
+      <b>【v7.1 修正版】</b><br>
+      • Service Worker エラー修正<br>
+      • 多重プロキシ + 永続化 + 検索機能
+    </div>
+  </div>
+
+  <div id="page-log" class="page">
+    <div id="logbox"></div>
+  </div>
+</main>
+
+<div id="cwarn">⚠️ 東証クローズまであと2分！ポジションを確認してください</div>
+
+<script>
+// ====================== 設定 ======================
+const CFG = {
+  threshold: 65,
+  batchSize: 120,
+  useProxy: true,
+  minVol: 200000,
+  closeWarn: true,
+  codeStart: 1301,
+  codeEnd: 9984,
+  maxSignals: 150,
+  proxies: [
+    'https://corsproxy.io/?',
+    'https://api.allorigins.win/raw?url=',
+    'https://cors.bridged.cc/'
+  ]
+};
+
+const YF_QUOTE = 'https://query1.finance.yahoo.com/v7/finance/quote?symbols=';
+const YF_FIELDS = ['regularMarketPrice','regularMarketVolume','regularMarketChangePercent','regularMarketDayHigh','regularMarketDayLow','regularMarketOpen','averageDailyVolume10Day','averageDailyVolume3Month','fiftyTwoWeekHigh','fiftyTwoWeekLow','shortName','longName','regularMarketPreviousClose','marketCap'].join(',');
+
+// ====================== 状態 ======================
+let scanning = false;
+let scanAbort = false;
+let signals = [];
+let todaySigs = new Set();
+let allCodes = [];
+let scanned = 0;
+let sigCount = 0;
+let scanStart = 0;
+
+// ====================== ユーティリティ ======================
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function buildCodeList() {
+  const codes = [];
+  for (let i = CFG.codeStart; i <= CFG.codeEnd; i++) {
+    codes.push(i.toString().padStart(4,'0') + '.T');
+  }
+  return codes;
+}
+
+// ====================== データ取得 ======================
+async function fetchQuoteBatch(symbols, retry = 0) {
+  const syms = symbols.join(',');
+  const baseUrl = `${YF_QUOTE}${encodeURIComponent(syms)}&fields=${YF_FIELDS}&lang=ja&region=JP`;
+
+  for (let i = 0; i < CFG.proxies.length; i++) {
+    try {
+      const final = CFG.proxies[i] + encodeURIComponent(baseUrl);
+      const res = await fetch(final, { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const result = json?.quoteResponse?.result || [];
+      if (result.length > 0) return result;
+    } catch (e) {
+      if (i === CFG.proxies.length - 1 && retry < 2) {
+        await sleep(1200);
+        return fetchQuoteBatch(symbols, retry + 1);
+      }
+    }
+  }
+  return [];
+}
+
+// ====================== シグナル解析 ======================
+function analyzeQuote(q) {
+  const price = q.regularMarketPrice;
+  const volume = q.regularMarketVolume;
+  const chgPct = q.regularMarketChangePercent || 0;
+  const high = q.regularMarketDayHigh;
+  const low = q.regularMarketDayLow;
+  const avgVol = q.averageDailyVolume10Day || q.averageDailyVolume3Month || 0;
+  const wk52h = q.fiftyTwoWeekHigh;
+  const wk52l = q.fiftyTwoWeekLow;
+
+  if (!price || !volume || price <= 0 || volume < CFG.minVol) return null;
+  if (chgPct <= -1.0) return null;
+
+  let score = 0;
+  const details = {};
+
+  if (avgVol > 0) {
+    const vr = volume / avgVol;
+    details.volRatio = Math.round(vr * 100) / 100;
+    if (vr >= 3.0) score += 35;
+    else if (vr >= 2.5) score += 28;
+    else if (vr >= 2.0) score += 20;
+    else if (vr >= 1.5) score += 12;
+    else if (vr >= 1.2) score += 5;
+  }
+
+  details.chgPct = Math.round(chgPct * 100) / 100;
+  if (chgPct >= 3.0) score += 25;
+  else if (chgPct >= 2.0) score += 20;
+  else if (chgPct >= 1.5) score += 15;
+  else if (chgPct >= 1.0) score += 10;
+  else if (chgPct >= 0.5) score += 4;
+
+  if (high > low && high > 0) {
+    const pos = (price - low) / (high - low);
+    details.dayPos = Math.round(pos * 100);
+    if (pos >= 0.9) score += 20;
+    else if (pos >= 0.75) score += 14;
+    else if (pos >= 0.6) score += 8;
+    else if (pos >= 0.45) score += 3;
+  }
+
+  if (wk52h > 0 && wk52l > 0) {
+    const wkPos = (price - wk52l) / (wk52h - wk52l);
+    details.wk52pos = Math.round(wkPos * 100);
+    if (wkPos >= 0.95) score += 20;
+    else if (wkPos >= 0.85) score += 14;
+    else if (wkPos >= 0.75) score += 8;
+    else if (wkPos >= 0.6) score += 3;
+    if (price >= wk52h * 0.99) details.breakout = true;
+  }
+
+  const dayRange = (high - low) || (price * 0.01);
+  const tp = price + dayRange * 2;
+  const sl = price - dayRange * 1;
+
+  const code = q.symbol.replace('.T', '');
+  const name = q.shortName || q.longName || code;
+
+  return { code, name, price: Math.round(price*10)/10, score, chgPct: Math.round(chgPct*10)/10,
+           volume, takeProfit: Math.round(tp*10)/10, stopLoss: Math.round(sl*10)/10,
+           rr: '2.0', details, ts: new Date().toTimeString().slice(0,8), date: new Date().toISOString().slice(0,10) };
+}
+
+// ====================== 永続化 ======================
+function saveSignalsToStorage() {
+  try {
+    localStorage.setItem('tse_signals_v7', JSON.stringify(signals));
+    localStorage.setItem('tse_todaySigs_v7', JSON.stringify([...todaySigs]));
+  } catch(e) {}
+}
+
+function loadSignalsFromStorage() {
+  try {
+    const saved = localStorage.getItem('tse_signals_v7');
+    if (saved) signals = JSON.parse(saved);
+    const ts = localStorage.getItem('tse_todaySigs_v7');
+    if (ts) todaySigs = new Set(JSON.parse(ts));
+    sigCount = signals.length;
+  } catch(e) {}
+}
+
+// ====================== スキャン ======================
+async function startScan() {
+  if (scanning) return;
+  if (!isMarketOpenOrDebug()) {
+    flash('⚠️ 現在市場はクローズ中です');
+    return;
+  }
+
+  scanning = true; scanAbort = false; scanned = 0; scanStart = Date.now();
+  allCodes = buildCodeList();
+  loadSignalsFromStorage();
+
+  const today = new Date().toISOString().slice(0,10);
+  if (todaySigs.size && ![...todaySigs][0]?.startsWith(today)) {
+    todaySigs.clear(); signals = [];
+  }
+
+  setScanBtn(true);
+  log(`スキャン開始 — ${allCodes.length.toLocaleString()}コード`, 'i');
+  updateProgress(0, allCodes.length);
+
+  const batches = [];
+  for (let i = 0; i < allCodes.length; i += CFG.batchSize) batches.push(allCodes.slice(i, i + CFG.batchSize));
+
+  for (let bi = 0; bi < batches.length; bi++) {
+    if (scanAbort) break;
+    const batch = batches[bi];
+    setCurrentBatch(`${batch[0].replace('.T','')}〜${batch.at(-1).replace('.T','')}`);
+
+    const quotes = await fetchQuoteBatch(batch);
+    for (const q of quotes) {
+      const r = analyzeQuote(q);
+      if (r && r.score >= CFG.threshold) {
+        const key = `${r.date}-${r.code}`;
+        if (!todaySigs.has(key)) {
+          todaySigs.add(key);
+          signals.unshift(r);
+          if (signals.length > CFG.maxSignals) signals.pop();
+          sigCount++;
+          renderSignalCard(r, true);
+          flash(`🔥 ${r.code} ${r.score}点`);
+          log(`✅ ${r.code} ${r.score}点 +${r.chgPct}%`, 'ok');
+        }
+      }
+    }
+
+    scanned += batch.length;
+    updateProgress(scanned, allCodes.length);
+    await sleep(bi < 25 ? 420 : bi < 60 ? 680 : 920);
+  }
+
+  saveSignalsToStorage();
+  log(`スキャン完了 — ${Math.round((Date.now()-scanStart)/1000)}秒`, 'ok');
+  scanning = false;
+  setScanBtn(false);
+  setCurrentBatch('');
+}
+
+function stopScan() { scanAbort = true; scanning = false; setScanBtn(false); }
+function toggleScan() { scanning ? stopScan() : startScan(); }
+
+// ====================== UI ======================
+function setScanBtn(on) {
+  const btn = document.getElementById('scan-btn');
+  btn.textContent = on ? 'STOP' : 'SCAN';
+  btn.classList.toggle('active', on);
+}
+
+function updateProgress(done, total) {
+  document.getElementById('sv-scanned').textContent = done.toLocaleString();
+  document.getElementById('sv-total').textContent = total.toLocaleString();
+  document.getElementById('sv-signals').textContent = sigCount;
+  document.getElementById('pbar').style.width = total ? (done/total*100)+'%' : '0%';
+}
+
+function setCurrentBatch(label) {
+  // 将来拡張用
+}
+
+function scoreClass(s) { return s >= 80 ? 'hot' : s >= 65 ? 'mid' : 'low'; }
+function ringColor(s) { return s >= 80 ? '#00e5a0' : s >= 65 ? '#ffd060' : '#3db8ff'; }
+
+function renderSignalCard(r, isNew = false) {
+  const grid = document.getElementById('sgrid');
+  grid.querySelector('.empty')?.remove();
+
+  document.getElementById('sc-' + r.code)?.remove();
+
+  const circ = 2 * Math.PI * 20;
+  const dash = (r.score / 100) * circ;
+  const col = ringColor(r.score);
+  const cls = scoreClass(r.score);
+
+  let chips = '';
+  if (r.details.volRatio) chips += `<span class="chip ${r.details.volRatio>=2.5?'g':'y'}">出来高×${r.details.volRatio}</span>`;
+  if (r.chgPct) chips += `<span class="chip ${r.chgPct>=2?'g':'y'}">+${r.chgPct}%</span>`;
+  if (r.details.dayPos) chips += `<span class="chip ${r.details.dayPos>=80?'g':''}">高値${r.details.dayPos}%</span>`;
+  if (r.details.wk52pos) chips += `<span class="chip ${r.details.wk52pos>=90?'g':'b'}">52週${r.details.wk52pos}%</span>`;
+  if (r.details.breakout) chips += `<span class="chip g">⚡高値更新</span>`;
+  chips += `<span class="chip b">RR ${r.rr}</span>`;
+
+  const volStr = r.volume >= 1e8 ? (r.volume/1e8).toFixed(1)+'億' : Math.round(r.volume/1e4)+'万';
+
+  const html = `
+  <div class="sc ${cls}" id="sc-${r.code}">
+    <div class="ctop">
+      <div class="cleft"><div class="ccode">${r.code}</div><div class="cname">${r.name}</div></div>
+      <div class="ring-wrap">
+        <svg width="50" height="50" viewBox="0 0 50 50">
+          <circle class="rbg" cx="25" cy="25" r="20"/>
+          <circle class="rfill" cx="25" cy="25" r="20" stroke="${col}" stroke-dasharray="${dash} ${circ}"/>
+        </svg>
+        <div class="rnum" style="color:${col}">${r.score}</div>
+      </div>
+    </div>
+    <div class="pgrid">
+      <div class="pc"><div class="pl">現在値</div><div class="pv cur">¥${r.price}</div></div>
+      <div class="pc"><div class="pl">利確</div><div class="pv tp">¥${r.takeProfit}</div></div>
+      <div class="pc"><div class="pl">損切</div><div class="pv sl">¥${r.stopLoss}</div></div>
+    </div>
+    <div class="chips">${chips}</div>
+    <div class="ctime">出来高 ${volStr} &nbsp;|&nbsp; ${r.ts}</div>
+  </div>`;
+
+  if (isNew) grid.insertAdjacentHTML('afterbegin', html);
+  else grid.insertAdjacentHTML('beforeend', html);
+}
+
+function restoreSignals() {
+  document.getElementById('sgrid').querySelector('.empty')?.remove();
+  signals.forEach(r => renderSignalCard(r, false));
+}
+
+function flash(msg) {
+  clearTimeout(window.flashTimer);
+  document.getElementById('flash-msg').textContent = msg;
+  document.getElementById('flash').style.display = 'block';
+  window.flashTimer = setTimeout(closeFlash, 6500);
+}
+function closeFlash() { document.getElementById('flash').style.display = 'none'; }
+
+function log(msg, cls = '') {
+  const box = document.getElementById('logbox');
+  const ts = new Date().toTimeString().slice(0,8);
+  const el = document.createElement('div');
+  el.className = `le ${cls}`;
+  el.textContent = `[${ts}] ${msg}`;
+  box.insertBefore(el, box.firstChild);
+  if (box.children.length > 200) box.removeChild(box.lastChild);
+}
+
+// Settings
+function updateThreshold(v) { CFG.threshold = +v; document.getElementById('sv-threshold').textContent = v + '点'; }
+function updateBatch(v) { CFG.batchSize = +v; document.getElementById('sv-batch').textContent = v + '銘柄'; }
+const minVolLabels = ['0株','5万株','20万株','50万株','100万株','300万株'];
+const minVolValues = [0,50000,200000,500000,1000000,3000000];
+function updateMinVol(v) { CFG.minVol = minVolValues[+v]; document.getElementById('sv-minvol').textContent = minVolLabels[+v]; }
+function toggleProxy() {
+  CFG.useProxy = !CFG.useProxy;
+  document.getElementById('tog-proxy').classList.toggle('on', CFG.useProxy);
+}
+
+// Market
+function isMarketOpenOrDebug() { return true; }
+
+function updateMarketStatus() {
+  const now = new Date();
+  const d = now.getDay();
+  const t = now.getHours()*60 + now.getMinutes();
+  const weekend = d===0 || d===6;
+  const morning = !weekend && t>=540 && t<690;
+  const afternoon = !weekend && t>=750 && t<930;
+  const open = morning || afternoon;
+
+  document.getElementById('sv-market').textContent = open ? '市場オープン' : '市場クローズ';
+  document.getElementById('ss-market').className = 'ss' + (open?' ok':' warn');
+  document.getElementById('badge-live').style.display = open ? '' : 'none';
+  document.getElementById('badge-delay').style.display = open ? 'none' : '';
+
+  document.getElementById('sess-morning').textContent = morning ? '開場中' : 'クローズ';
+  document.getElementById('sess-afternoon').textContent = afternoon ? '開場中' : 'クローズ';
+}
+
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8);
+}
+
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.getElementById('page-'+id).classList.add('on');
+  el.classList.add('on');
+}
+
+function filterSignals() {
+  const term = document.getElementById('search-input').value.toUpperCase().trim();
+  document.querySelectorAll('.sc').forEach(card => {
+    const code = card.id.replace('sc-','');
+    const name = card.querySelector('.cname').textContent.toUpperCase();
+    card.style.display = (!term || code.includes(term) || name.includes(term)) ? '' : 'none';
+  });
+}
+
+// ====================== 初期化 ======================
+document.addEventListener('DOMContentLoaded', () => {
+  updateMarketStatus();
+  setInterval(updateMarketStatus, 30000);
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  document.getElementById('search-input').addEventListener('input', filterSignals);
+  document.getElementById('sort-select').addEventListener('change', filterSignals);
+
+  log('TSEデイトレスキャナー v7.1 起動完了', 'ok');
+  loadSignalsFromStorage();
+  restoreSignals();
+
+  // Service Worker（エラー防止）
+  try {
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  } catch(e) {
+    // サンドボックス環境では無視
+  }
+});
+</script>
+</body>
+</html>
